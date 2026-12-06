@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# build output
+dist/
+*.tsbuildinfo
+
+# secrets and local data (NEVER push)
+.env
+.env.*
+*.db
+*.db-journal
+uploads/
+
+# editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
