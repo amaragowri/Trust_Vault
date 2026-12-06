@@ -1,0 +1,49 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --vault-bg: #F8FAFC;
+  --vault-sidebar: #FFFFFF;
+  --vault-card: #FFFFFF;
+  --vault-card-hover: #F1F5F9;
+  --vault-border: #E2E8F0;
+  --vault-text: #0F172A;
+  --vault-muted: #64748B;
+}
+
+html.dark {
+  --vault-bg: #0B1220;
+  --vault-sidebar: #111C2E;
+  --vault-card: #162338;
+  --vault-card-hover: #1C2C45;
+  --vault-border: #263449;
+  --vault-text: #F8FAFC;
+  --vault-muted: #94A3B8;
+}
+
+@layer base {
+  body {
+    background-color: var(--vault-bg);
+    color: var(--vault-text);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--vault-bg);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--vault-border);
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--vault-muted);
+  }
+}
