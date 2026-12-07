@@ -12,6 +12,7 @@ import { writeAudit, computeDigest, GENESIS_HASH } from './audit.js';
 import * as mupdf from 'mupdf';
 import { accountRouter, migrateAccountColumns } from './account.js';
 import { SqliteStore } from './sessionStore.js';
+import { installAuditTriggers } from './auditTriggers.js';
 
 const app = express();
 app.use(express.json());
@@ -47,6 +48,7 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+installAuditTriggers(db);
 migrateAccountColumns(db);
 app.use('/api', accountRouter(db));
 
