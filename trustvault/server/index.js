@@ -137,11 +137,7 @@ app.post('/api/auth/register', (req, res) => {
     );
   }
 
-  const result = db
-    .prepare(
-      'INSERT INTO users (full_name, email, password_hash) VALUES (?, ?, ?)'
-    )
-    .run(fullName.trim(), cleanEmail, hashPassword(password));
+  
 
   const row = db
     .prepare('SELECT * FROM users WHERE id = ?')
