@@ -146,6 +146,12 @@ app.post('/api/auth/login', (req, res) => {
       cleanEmail,
       'Failed login attempt: invalid email or password.'
     );
+    writeAudit(req, {
+      action: 'login',
+      status: 'failure',
+      detail: 'Invalid email or password',
+      actor: { id: row?.id ?? null, email: cleanEmail },
+    });
     return res.status(401).json({ message: 'Invalid email or password.' });
   }
 
@@ -157,6 +163,13 @@ app.post('/api/auth/login', (req, res) => {
       cleanEmail,
       'Login attempt on a deactivated account.'
     );
+
+    writeAudit(req, {
+      action: 'login',
+      status: 'failure',
+      detail: 'Account deactivated',
+      actor: { id: row.id, email: cleanEmail },
+    });
     return res
       .status(403)
       .json({ message: 'This account has been deactivated.' });
@@ -176,11 +189,17 @@ app.post('/api/auth/login', (req, res) => {
     req.session.csrfToken = crypto.randomBytes(32).toString('hex');
     req.session.ip = req.ip;
     req.session.userAgent = req.get('user-agent') ?? null;
+    writeAudit(req, { action: 'login', actor: fresh, detail: 'Login successful' });
     res.json(sessionPayload(req, fresh));
   });
 });
 
 app.post('/api/auth/logout', (req, res) => {
+  const u = req.session.userId
+    ? db.prepare('SELECT id, email FROM users WHERE id = ?').get(req.session.userId)
+    : null;
+  if (u) writeAudit(req, { action: 'logout', actor: u, detail: 'Logout' });
+
   req.session.destroy(() => {
     res.clearCookie('trustvault.sid');
     res.status(204).end();
@@ -456,8 +475,8 @@ app.get('/api/documents', requireAuth, (req, res) => {
   res.json({ documents: rows.map(toDocument), total });
 });
 
+
 // ---------- access check ----------
-// Returns { doc, isOwner, permission } or null if user has no access
 function getAccess(userId, documentId) {
   const doc = db.prepare(`${DOC_SELECT} WHERE d.id = ?`).get(documentId);
   if (!doc) return null;
@@ -476,6 +495,20 @@ function getAccess(userId, documentId) {
 
   return { doc, isOwner: false, permission: share.permission };
 }
+
+
+// owner OR admin can manage (share / revoke / delete)
+function getManageAccess(req) {
+  const access = getAccess(req.user.id, req.params.id);
+  if (access?.isOwner) return access;
+  if (req.user.role === 'admin') {
+    const doc = db.prepare(`${DOC_SELECT} WHERE d.id = ?`).get(req.params.id);
+    if (doc) return { doc, isOwner: false, isAdmin: true, permission: 'download' };
+  }
+  return null;
+}
+
+
 
 function toShare(row) {
   return {
@@ -607,8 +640,8 @@ app.get('/api/documents/:id/download', requireAuth, (req, res) => {
 
 // ---------- delete ----------
 app.delete('/api/documents/:id', requireAuth, (req, res) => {
-  const access = getAccess(req.user.id, req.params.id);
-  if (!access || !access.isOwner) {
+  const access = getManageAccess(req);
+  if (!access) {
     logSecurityEvent(
       req,
       'permission_violation',
@@ -671,13 +704,23 @@ app.get('/api/documents/:id/preview/:page', requireAuth, (req, res) => {
     );
     const png = Buffer.from(pixmap.asPNG());
 
-    writeAudit(req, {
-      action: 'view',
-      documentId: doc.id,
-      documentName: doc.name,
-      detail: `Previewed page ${pageIndex + 1}`,
-    });
-
+    // one 'view' per user per document per 10 minutes (not per page)
+    const recent = db
+      .prepare(
+        `SELECT 1 FROM audit_log
+          WHERE actor_id = ? AND document_id = ? AND action = 'view'
+            AND timestamp > datetime('now', '-10 minutes')
+          LIMIT 1`
+      )
+      .get(req.user.id, doc.id);
+    if (!recent) {
+      writeAudit(req, {
+        action: 'view',
+        documentId: doc.id,
+        documentName: doc.name,
+        detail: `Viewed document (${doc.page_count} pages)`,
+      });
+    }
     res.set({
       'Content-Type': 'image/png',
       'Cache-Control': 'private, no-store',
@@ -701,8 +744,8 @@ const SHARE_SELECT = `
 
 // Only the owner can manage shares. Returns the document or null.
 function getOwnedDocument(req, res) {
-  const access = getAccess(req.user.id, req.params.id);
-  if (!access || !access.isOwner) {
+  const access = getManageAccess(req);
+  if (!access) {
     logSecurityEvent(
       req,
       'permission_violation',
@@ -760,8 +803,8 @@ app.post('/api/documents/:id/shares', requireAuth, (req, res) => {
       .status(404)
       .json({ message: 'No active user found with this email.' });
   }
-  if (recipient.id === req.user.id) {
-    return res.status(400).json({ message: 'You already own this document.' });
+    if (recipient.id === doc.owner_id) {
+        return res.status(400).json({ message: 'The owner already has access.' });
   }
 
   const existing = db

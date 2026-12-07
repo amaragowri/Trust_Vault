@@ -35,9 +35,10 @@ export function writeAudit(
     targetEmail = null,
     detail = null,
     status = 'success',
+    actor: actorOverride = null,
   }
 ) {
-  const actor = req.user ?? null;
+  const actor = actorOverride ?? req.user ?? null;
   const last = db
     .prepare('SELECT digest FROM audit_log ORDER BY seq DESC LIMIT 1')
     .get();
