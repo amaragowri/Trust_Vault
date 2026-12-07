@@ -115,10 +115,26 @@ app.post('/api/auth/register', (req, res) => {
   const existing = db
     .prepare('SELECT id FROM users WHERE email = ?')
     .get(cleanEmail);
+
   if (existing) {
     return res
       .status(409)
       .json({ message: 'An account with this email already exists.' });
+  }
+
+    const result = db
+    .prepare(
+      'INSERT INTO users (full_name, email, password_hash) VALUES (?, ?, ?)'
+    )
+    .run(fullName.trim(), cleanEmail, hashPassword(password));
+
+      if (
+    process.env.ADMIN_EMAIL &&
+    cleanEmail === process.env.ADMIN_EMAIL.trim().toLowerCase()
+  ) {
+    db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(
+      result.lastInsertRowid
+    );
   }
 
   const result = db
