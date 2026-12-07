@@ -126,19 +126,19 @@ after(async () => {
 });
 
 // ---------- Authentication / CSRF ----------
-test('unauthenticated requests are rejected', async () => {
+test('G1: unauthenticated requests are rejected', async () => {
   const anon = new Client();
   assert.equal((await anon.json('GET', '/api/documents')).status, 401);
   assert.equal((await anon.json('GET', '/api/dashboard')).status, 401);
 });
 
-test('wrong password is rejected, correct password works', async () => {
+test('G1: wrong password is rejected, correct password works', async () => {
   const c = new Client();
   assert.equal((await c.login('amara@test.com', 'wrong-password-123')).status, 401);
   assert.equal((await c.login('amara@test.com')).status, 200);
 });
 
-test('state-changing request without CSRF token is blocked', async () => {
+test('G1: state-changing request without CSRF token is blocked', async () => {
   const c = new Client();
   await c.login('amara@test.com');
   c.csrf = '';
@@ -147,20 +147,20 @@ test('state-changing request without CSRF token is blocked', async () => {
 });
 
 // ---------- Access control ----------
-test('user with no share cannot open, preview or download', async () => {
+test('G1: user with no share cannot open, preview or download', async () => {
   assert.equal((await ravi.json('GET', `/api/documents/${doc.id}`)).status, 404);
   assert.equal((await ravi.call('GET', `/api/documents/${doc.id}/preview/0`)).status, 404);
   assert.equal((await ravi.call('GET', `/api/documents/${doc.id}/download`)).status, 403);
 });
 
-test('non-owner cannot manage shares', async () => {
+test('G4: non-owner cannot manage shares', async () => {
   const r = await ravi.json('POST', `/api/documents/${doc.id}/shares`, {
     email: 'siva@test.com', permission: 'view',
   });
   assert.equal(r.status, 404);
 });
 
-test('view share allows preview but not download; upgrade allows download; revoke removes access', async () => {
+test('G2+G3: view share allows preview but not download; upgrade allows download; revoke removes access', async () => {
   let r = await amara.json('POST', `/api/documents/${doc.id}/shares`, {
     email: 'ravi@test.com', permission: 'view',
   });
@@ -181,7 +181,7 @@ test('view share allows preview but not download; upgrade allows download; revok
   assert.equal((await ravi.call('GET', `/api/documents/${doc.id}/download`)).status, 403);
 });
 
-test('upload rejects non-PDF files', async () => {
+test('G1: upload rejects non-PDF files', async () => {
   const form = new FormData();
   form.append('file', new Blob(['hello'], { type: 'text/plain' }), 'x.pdf');
   const res = await amara.call('POST', '/api/documents/upload', form);
@@ -189,7 +189,7 @@ test('upload rejects non-PDF files', async () => {
 });
 
 // ---------- Admin override ----------
-test('admin can share, revoke and delete another user\'s document', async () => {
+test('G4: admin can share, revoke and delete another user\'s document', async () => {
   const d = (await uploadPdf(amara, 'for-admin.pdf', 1)).data;
   let r = await siva.json('POST', `/api/documents/${d.id}/shares`, {
     email: 'ravi@test.com', permission: 'view',
@@ -199,12 +199,12 @@ test('admin can share, revoke and delete another user\'s document', async () => 
   assert.equal((await siva.json('DELETE', `/api/documents/${d.id}`)).status, 204);
 });
 
-test('normal user cannot delete someone else\'s document', async () => {
+test('G4: normal user cannot delete someone else\'s document', async () => {
   assert.equal((await ravi.json('DELETE', `/api/documents/${doc.id}`)).status, 404);
 });
 
 // ---------- Audit log ----------
-test('opening many pages logs exactly one view entry', async () => {
+test('G5: opening many pages logs exactly one view entry', async () => {
   const d = (await uploadPdf(amara, 'views.pdf', 3)).data;
   for (const p of [0, 1, 2]) {
     assert.equal((await amara.call('GET', `/api/documents/${d.id}/preview/${p}`)).status, 200);
@@ -213,7 +213,7 @@ test('opening many pages logs exactly one view entry', async () => {
   assert.equal(r.data.total, 1);
 });
 
-test('login success, failure and logout are audited', async () => {
+test('G5: login success, failure and logout are audited', async () => {
   const c = new Client();
   await c.login('ravi@test.com', 'wrong-password-123');
   await c.login('ravi@test.com');
@@ -225,20 +225,20 @@ test('login success, failure and logout are audited', async () => {
   assert.ok(rows.some((e) => e.action === 'logout'));
 });
 
-test('audit chain verifies as valid', async () => {
+test('G5: audit chain verifies as valid', async () => {
   const r = await siva.json('GET', '/api/audit/verify');
   assert.equal(r.data.chainStatus, 'valid');
   assert.equal(r.data.integrityFailures, 0);
 });
 
-test('audit_log rows cannot be updated or deleted (append-only triggers)', () => {
+test('G5: audit_log rows cannot be updated or deleted (append-only triggers)', () => {
   const db = new Database(path.join(WORK, 'trustvault.db'));
   assert.throws(() => db.prepare("UPDATE audit_log SET detail = 'x' WHERE seq = 1").run(), /append-only/);
   assert.throws(() => db.prepare('DELETE FROM audit_log WHERE seq = 1').run(), /append-only/);
   db.close();
 });
 
-test('tampering with an entry is detected, restoring it is valid again', async () => {
+test('G5: tampering with an entry is detected, restoring it is valid again', async () => {
   runScript('tamper.js', 'on', '1');
   let r = await siva.json('GET', '/api/audit/verify');
   assert.equal(r.data.chainStatus, 'broken');
@@ -250,7 +250,7 @@ test('tampering with an entry is detected, restoring it is valid again', async (
 });
 
 // ---------- Sessions ----------
-test('session survives a server restart (stored in SQLite)', async () => {
+test('G1: session survives a server restart (stored in SQLite)', async () => {
   const c = new Client();
   await c.login('amara@test.com');
   assert.equal((await c.json('GET', '/api/auth/me')).status, 200);

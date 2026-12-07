@@ -13,9 +13,24 @@ import * as mupdf from 'mupdf';
 import { accountRouter, migrateAccountColumns } from './account.js';
 import { SqliteStore } from './sessionStore.js';
 import { installAuditTriggers } from './auditTriggers.js';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 
 const app = express();
+app.set('trust proxy', 1);
+app.use(helmet());
 app.use(express.json());
+
+// only failed logins count; disabled under tests
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: process.env.NODE_ENV === 'test' ? 10000 : 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many login attempts. Try again later.' },
+});
+app.use('/api/auth/login', loginLimiter);
 
 app.use(
     session({
