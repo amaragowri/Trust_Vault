@@ -1,6 +1,11 @@
 import Database from 'better-sqlite3';
 
-const db = new Database('trustvault.db');
+import fs from 'node:fs';
+import path from 'node:path';
+
+const DATA_DIR = process.env.DATA_DIR ?? '.';
+fs.mkdirSync(DATA_DIR, { recursive: true });
+const db = new Database(path.join(DATA_DIR, 'trustvault.db'));
 db.pragma('foreign_keys = ON');
 
 db.exec(`

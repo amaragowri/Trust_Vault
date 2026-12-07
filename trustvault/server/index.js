@@ -384,7 +384,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
 });
 
 // ---------- documents ----------
-const UPLOAD_DIR = path.resolve('uploads');
+const UPLOAD_DIR = path.resolve(process.env.DATA_DIR ?? '.', 'uploads');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const MAX_FILE_BYTES = 12 * 1024 * 1024;
@@ -1165,6 +1165,21 @@ app.get('/api/security/events', requireAuth, (req, res) => {
 
   res.json({ events: rows.map(toSecurityEvent), total });
 });
+
+// ---------- serve built frontend (production) ----------
+const CLIENT_DIST = path.resolve(
+  path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')),
+  '../../client/dist'
+);
+if (fs.existsSync(CLIENT_DIST)) {
+  app.use(express.static(CLIENT_DIST));
+  app.get('/{*splat}', (req, res) => {
+    if (req.path.startsWith('/api')) {
+      return res.status(404).json({ message: 'Not found.' });
+    }
+    res.sendFile(path.join(CLIENT_DIST, 'index.html'));
+  });
+}
 
 app.listen(process.env.PORT ?? 5000, () => {
   console.log(`Server running on http://localhost:${process.env.PORT ?? 5000}`);

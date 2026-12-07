@@ -19,3 +19,5 @@ uploads/
 .vscode/
 .DS_Store
 Thumbs.db
+trustvault/server/reset-audit.js
+!.env.example
