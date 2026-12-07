@@ -1,7 +1,9 @@
+import 'dotenv/config';
 import crypto from 'node:crypto';
 import db from './db.js';
 
-const AUDIT_KEY = 'change-this-audit-key-before-production';
+const AUDIT_KEY = process.env.AUDIT_KEY;
+if (!AUDIT_KEY) throw new Error('AUDIT_KEY missing in .env');
 export const GENESIS_HASH = '0'.repeat(64);
 
 // Same formula is used when writing AND when verifying

@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import crypto from 'node:crypto';
 import express from 'express';
 import session from 'express-session';
@@ -9,20 +10,23 @@ import multer from 'multer';
 import { PDFDocument } from 'pdf-lib';
 import { writeAudit, computeDigest, GENESIS_HASH } from './audit.js';
 import * as mupdf from 'mupdf';
+import { accountRouter, migrateAccountColumns } from './account.js';
+import { SqliteStore } from './sessionStore.js';
 
 const app = express();
 app.use(express.json());
 
 app.use(
-  session({
+    session({
     name: 'trustvault.sid',
-    secret: 'change-this-secret-before-production',
+    store: new SqliteStore(),
+    secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
-      secure: false,
+      secure: process.env.NODE_ENV === 'production',
       maxAge: 30 * 60 * 1000,
     },
   })
@@ -42,6 +46,9 @@ app.use('/api', (req, res, next) => {
   }
   next();
 });
+
+migrateAccountColumns(db);
+app.use('/api', accountRouter(db));
 
 // ---------- helpers ----------
 function toUser(row) {
@@ -109,6 +116,8 @@ app.post('/api/auth/register', (req, res) => {
 
   req.session.userId = row.id;
   req.session.csrfToken = crypto.randomBytes(32).toString('hex');
+  req.session.ip = req.ip;
+  req.session.userAgent = req.get('user-agent') ?? null;
 
   res.status(201).json(sessionPayload(req, row));
 });
@@ -163,6 +172,8 @@ app.post('/api/auth/login', (req, res) => {
     }
     req.session.userId = fresh.id;
     req.session.csrfToken = crypto.randomBytes(32).toString('hex');
+    req.session.ip = req.ip;
+    req.session.userAgent = req.get('user-agent') ?? null;
     res.json(sessionPayload(req, fresh));
   });
 });

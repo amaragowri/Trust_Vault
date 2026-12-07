@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block body %}<h1>{{d.name}}</h1><p>Protected preview</p>{% for page in range(count) %}<section><small>Page {{page+1}}</small><img loading="lazy" src="/preview/{{d.id}}/{{page}}" alt="Document page {{page+1}}"></section>{% endfor %}{% endblock %}
